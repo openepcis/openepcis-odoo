@@ -34,8 +34,8 @@ echo "::endgroup::"
 # Manufacturing nor Point of Sale is there to trigger them. Naming them pulls
 # their dependencies in and puts their tests in the run; without that their code
 # would only ever be imported, never executed. That happened once already.
-# auth_oauth_end_session is not a connector addon but lives here too.
-addons=$(cd "$root" && ls -d openepcis_connector* auth_oauth_end_session | paste -sd, -)
+# auth_oauth_end_session and auth_oauth_check_identity are not connector addons but live here too.
+addons=$(cd "$root" && ls -d openepcis_connector* auth_oauth_end_session auth_oauth_check_identity | paste -sd, -)
 tags=$(echo "$addons" | tr ',' '\n' | sed 's|^|/|' | paste -sd, -)
 echo "Installing: $addons"
 

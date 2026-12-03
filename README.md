@@ -256,6 +256,24 @@ Register `https://<odoo>/web/login` as a valid post-logout redirect URI on the c
 Odoo's implicit flow receives no ID token, so the provider may ask the user to
 confirm the logout.
 
+## Security check for single sign-on users (`auth_oauth_check_identity`)
+
+Another companion addon, also independent of the connector. Before creating an API
+key, changing the password or revoking devices, Odoo asks users to confirm their
+identity with their password. Users who sign in through an OAuth provider usually
+have no Odoo password, so the check stops them for good.
+
+With `auth_oauth_check_identity` installed, the check offers them **Sign in again**
+instead. It sends them to their provider with `prompt=login` and `max_age=0`, so the
+provider asks for a fresh login even while its own session is still open. Back in
+Odoo, the identity counts as confirmed for Odoo's usual ten minutes, and the user
+repeats the action. Odoo checks that the provider signed in the same user. Where the
+access token carries `auth_time`, that sign-in must also be the
+new one. Users with a password see no change, and can still choose **Use password**.
+
+No provider configuration is needed: the round trip uses the redirect URI that is
+already registered for the login (`https://<odoo>/auth_oauth/signin`).
+
 ---
 
 ## ⚠️ Drawing identifiers is not a dry run
