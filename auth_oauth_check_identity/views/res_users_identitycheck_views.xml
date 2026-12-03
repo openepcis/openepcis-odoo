@@ -10,7 +10,7 @@
         <field name="oauth_provider_name" invisible="1"/>
         <div invisible="auth_method != 'oauth'">
           <h3><strong>Please confirm your identity by signing in again with <field name="oauth_provider_name" class="d-inline" readonly="1"/></strong></h3>
-          <p>You come back to this page afterwards. Repeat what you were doing: Odoo will not ask again for ten minutes.</p>
+          <p>Afterwards Odoo carries on with what you were doing.</p>
           <p class="mb-0 mt-3">Or choose a different method:</p>
           <button type="object" name="action_use_password" class="btn btn-link" role="button">Use password</button>
         </div>

@@ -1,11 +1,13 @@
 # Part of the OpenEPCIS connector for Odoo. See LICENSE (LGPL-3).
 import base64
 import json
+import re
 import time
 from unittest.mock import patch
 from urllib.parse import parse_qs, urlencode, urlsplit
 
 from odoo.addons.auth_oauth.models.res_users import ResUsers
+from odoo.exceptions import AccessDenied
 from odoo.tests import HttpCase, new_test_user, tagged
 
 AUTH_ENDPOINT = "https://auth.example.com/realms/demo/protocol/openid-connect/auth"
@@ -173,3 +175,62 @@ class TestOAuthCheckIdentity(HttpCase):
         url = action["url"].split("?")[0] + "?" + urlencode({"state": json.dumps(state)})
         _, response = self._come_back(url, _jwt({"auth_time": int(time.time())}), "sub-sso")
         self.assertNotIn("evil.example.com", response.headers["Location"])
+
+    # -- carrying on after the round trip ----------------------------------------
+
+    def _resume(self):
+        return self.make_jsonrpc_request("/auth_oauth/check_identity/resume")
+
+    def _session_flag(self):
+        info = self.make_jsonrpc_request("/web/session/get_session_info")
+        return bool(info.get("auth_oauth_check_identity_resume"))
+
+    def test_the_protected_action_carries_on_once(self):
+        self.authenticate("sso-user", "sso-user")
+        _, action = self._start_check(self.sso_user)
+        self.assertFalse(self._session_flag())
+        self._come_back(action["url"], _jwt({"auth_time": int(time.time())}), "sub-sso")
+        self.assertTrue(self._session_flag())
+        resumed = self._resume()
+        self.assertEqual(resumed["res_model"], "res.users.apikeys.description")
+        self.assertFalse(self._session_flag())
+        self.assertFalse(self._resume())
+
+    def test_nothing_carries_on_after_a_refused_check(self):
+        self.authenticate("sso-user", "sso-user")
+        _, action = self._start_check(self.sso_user)
+        self._come_back(action["url"], _jwt({"auth_time": int(time.time())}), "sub-other")
+        self.assertFalse(self._session_flag())
+        self.assertFalse(self._resume())
+
+    # -- a login through the provider counts --------------------------------------
+
+    def _provider_login(self, user, outcome):
+        state = json.dumps({"d": self.env.cr.dbname, "p": self.provider.id, "r": "%2Fodoo"})
+        with patch.object(ResUsers, "auth_oauth", **outcome):
+            return self.url_open(
+                "/auth_oauth/signin?" + urlencode({"access_token": "tok", "state": state}),
+                allow_redirects=False,
+            )
+
+    def test_a_provider_login_counts_as_confirmation(self):
+        self.sso_user.sudo().oauth_access_token = "tok"
+        self._provider_login(
+            self.sso_user, {"return_value": (self.env.cr.dbname, "sso-user", "tok")}
+        )
+        self.assertTrue(self._identity_confirmed(self.sso_user))
+
+    def test_a_failed_provider_login_does_not_count(self):
+        self.authenticate("sso-user", "sso-user")
+        response = self._provider_login(self.sso_user, {"side_effect": AccessDenied()})
+        self.assertIn("oauth_error", response.headers["Location"])
+        self.assertFalse(self._identity_confirmed(self.sso_user))
+
+    def test_the_web_client_ships_the_resume_service(self):
+        self.authenticate("sso-user", "sso-user")
+        page = self.url_open("/odoo").text
+        bundles = re.findall(r'src="(/web/assets/[^"]*web\.assets_web[^"]*\.js)"', page)
+        self.assertTrue(bundles, "no backend JS bundle on /odoo")
+        js = "".join(self.url_open(url).text for url in bundles)
+        self.assertIn("auth_oauth_check_identity_resume", js)
+        self.assertIn("/auth_oauth/check_identity/resume", js)

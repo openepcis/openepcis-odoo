@@ -266,8 +266,10 @@ have no Odoo password, so the check stops them for good.
 With `auth_oauth_check_identity` installed, the check offers them **Sign in again**
 instead. It sends them to their provider with `prompt=login` and `max_age=0`, so the
 provider asks for a fresh login even while its own session is still open. Back in
-Odoo, the identity counts as confirmed for Odoo's usual ten minutes, and the user
-repeats the action. Odoo checks that the provider signed in the same user. Where the
+Odoo, the action that asked carries on by itself (the API key form opens, for
+example), and the identity counts as confirmed for Odoo's usual ten minutes. A login
+through the provider counts the same way, so right after signing in nobody is asked
+at all. Odoo checks that the provider signed in the same user. Where the
 access token carries `auth_time`, that sign-in must also be the
 new one. Users with a password see no change, and can still choose **Use password**.
 
