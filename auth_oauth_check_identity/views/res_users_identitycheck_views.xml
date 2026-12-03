@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+
+  <record id="res_users_identitycheck_view_form_oauth" model="ir.ui.view">
+    <field name="name">res.users.identitycheck.form.oauth</field>
+    <field name="model">res.users.identitycheck</field>
+    <field name="inherit_id" ref="base.res_users_identitycheck_view_form"/>
+    <field name="arch" type="xml">
+      <xpath expr="//sheet" position="inside">
+        <field name="oauth_provider_name" invisible="1"/>
+        <div invisible="auth_method != 'oauth'">
+          <h3><strong>Please confirm your identity by signing in again with <field name="oauth_provider_name" class="d-inline" readonly="1"/></strong></h3>
+          <p>You come back to this page afterwards. Repeat what you were doing: Odoo will not ask again for ten minutes.</p>
+          <p class="mb-0 mt-3">Or choose a different method:</p>
+          <button type="object" name="action_use_password" class="btn btn-link" role="button">Use password</button>
+        </div>
+      </xpath>
+      <xpath expr="//footer/button[@id='password_confirm']" position="before">
+        <button string="Sign in again" type="object" name="action_oauth_reauthenticate" class="btn btn-primary" data-hotkey="q" invisible="auth_method != 'oauth'"/>
+      </xpath>
+    </field>
+  </record>
+
+</odoo>
