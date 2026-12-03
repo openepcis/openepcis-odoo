@@ -11,7 +11,10 @@ from odoo import SUPERUSER_ID, http
 from odoo.addons.auth_oauth.controllers.main import OAuthController
 from odoo.http import request
 
-from ..models.res_users_identitycheck import PENDING_KEY, PENDING_TTL
+from ..models.res_users_identitycheck import PENDING_KEY, PENDING_TTL, RESUME_KEY
+
+# Odoo's own window: check_identity accepts a confirmation this recent.
+IDENTITY_WINDOW = 10 * 60
 
 _logger = logging.getLogger(__name__)
 
@@ -43,7 +46,9 @@ class OAuthCheckIdentity(OAuthController):
         if state is None:
             # A normal login, or the first leg that turns the URL fragment
             # into query parameters: auth_oauth handles both.
-            return super().signin(**kw)
+            response = super().signin(**kw)
+            self._count_login_as_identity_check(kw, response)
+            return response
         confirmed = self._confirm_identity(state, kw.get("access_token"))
         target = self._safe_return_url(state)
         if not confirmed:
@@ -51,6 +56,45 @@ class OAuthCheckIdentity(OAuthController):
         response = request.redirect(target, 303)
         response.autocorrect_location_header = False
         return response
+
+    @staticmethod
+    def _count_login_as_identity_check(kw, response):
+        """A login through the provider has just authenticated the user.
+
+        Asking them to confirm their identity again a minute later protects
+        nothing, so the login counts as a confirmation for Odoo's usual window,
+        as a password typed into the check would.
+        """
+        if not kw.get("access_token") or response.status_code not in (302, 303):
+            return
+        if "oauth_error" in (response.headers.get("Location") or ""):
+            return
+        if request.session.uid:
+            request.session["identity-check-last"] = time.time()
+
+    @http.route("/auth_oauth/check_identity/resume", type="json", auth="user")
+    def check_identity_resume(self):
+        """Run the action the identity check stood in front of, once.
+
+        Called by the web client after the round trip to the provider. Returns
+        the action to open, or False.
+        """
+        pending = request.session.pop(RESUME_KEY, None)
+        now = time.time()
+        if not pending or now - pending.get("at", 0) > PENDING_TTL:
+            return False
+        if request.session.get("identity-check-last", 0) <= now - IDENTITY_WINDOW:
+            return False
+        wizard = request.env["res.users.identitycheck"].sudo().browse(pending.get("wizard"))
+        if not wizard.exists() or wizard.create_uid.id != request.session.uid:
+            return False
+        ctx, model, ids, method, args, kwargs = json.loads(wizard.request)
+        target = getattr(request.env(context=ctx)[model].browse(ids), method)
+        # Only what Odoo itself put behind the check, as run_check does.
+        if not getattr(target, "__has_check_identity", False):
+            return False
+        result = target(*args, **kwargs)
+        return result if isinstance(result, dict) else False
 
     @staticmethod
     def _identity_check_state(kw):
@@ -103,6 +147,7 @@ class OAuthCheckIdentity(OAuthController):
         # Deliberately not written: oauth_access_token. It is a session token
         # field, and changing it would end the user's other sessions.
         request.session["identity-check-last"] = time.time()
+        request.session[RESUME_KEY] = {"wizard": pending.get("wizard"), "at": int(time.time())}
         return True
 
     @staticmethod

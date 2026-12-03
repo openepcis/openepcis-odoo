@@ -11,6 +11,9 @@ from odoo.http import request
 # Where a pending re-authentication waits in the HTTP session until the
 # provider sends the user back to /auth_oauth/signin.
 PENDING_KEY = "auth_oauth_check_identity"
+# After a successful round trip: the wizard whose action the web client
+# carries on with, once it has loaded again.
+RESUME_KEY = "auth_oauth_check_identity_resume"
 # How long the round trip to the provider may take.
 PENDING_TTL = 10 * 60
 
@@ -77,6 +80,7 @@ class IdentityCheckOAuth(models.TransientModel):
         nonce = secrets.token_urlsafe(32)
         request.session[PENDING_KEY] = {
             "uid": self.env.uid,
+            "wizard": self.id,
             "provider": provider.id,
             "nonce": nonce,
             "started": int(time.time()),
