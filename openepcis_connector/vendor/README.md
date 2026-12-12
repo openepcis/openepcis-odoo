@@ -22,4 +22,4 @@ tools/vendor_openepcis_client.sh [path-or-url] [ref]
 
 The script records the vendored commit below.
 
-Vendored commit: `2b800c8`
+Vendored commit: `73af46a`
