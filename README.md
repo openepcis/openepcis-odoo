@@ -327,12 +327,13 @@ since a confirmed identifier is registered with GS1 for good — on nothing ever
 wrong. The live check is the manual smoke test above, against a development
 deployment, with 952-prefix identifiers.
 
-`utils/gs1.py` is written against the GS1 General Specifications — section 7.9 for
-the check digit, the key-format tables for permitted lengths — and against nothing
-else. It shares no code with any server-side component, which is what lets this
-addon carry its own licence without qualification. Its tests verify the arithmetic
-against the property the specification states rather than against the module's own
-output, and they need no database, which is why CI runs them first.
+`utils/gs1.py` is written against the GS1 General Specifications, release 26.0
+(January 2026) — section 7.9 for the check digit, the key-format tables for
+permitted lengths — and against nothing else. It shares no code with any server-side
+component, which is what lets this addon carry its own licence without
+qualification. Its tests verify the arithmetic against the property the
+specification states rather than against the module's own output, and they need no
+database, which is why CI runs them first.
 
 Keys are validated in the addon **and** again by the resolver. That is deliberate:
 catching a mistyped GTIN while the person who typed it is still looking at it is
